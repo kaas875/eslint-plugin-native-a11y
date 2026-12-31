@@ -1,82 +1,18 @@
-import type * as JSX from 'estree-jsx';
+import type { NameOptions } from '../util/accessible-name';
+import { hasLabel, knownString, mayProvideName } from '../util/accessible-name';
 import { createRule, optionsSchema, STRING_LIST_SCHEMA, stringListConfig } from '../util/create-rule';
-import type { ComponentNames } from '../util/component-names';
 import { createComponentNames } from '../util/component-names';
-import { INTERACTIVE_ROLES, isNamelessComponent, LABEL_PROPS } from '../util/components';
+import { INTERACTIVE_ROLES } from '../util/components';
 import type { JsxAttributeItem } from '../util/jsx';
 import { elementName, getProp, hasSpreadProps } from '../util/jsx';
 import { isHiddenFromAssistiveTech } from '../util/hidden';
-import { attributeValue, looseBoolean, unwrap } from '../util/static-value';
-
-type JsxChild = JSX.JSXElement['children'][number];
-
-interface NameOptions {
-  readonly components: ComponentNames;
-  readonly textComponents: readonly string[];
-  readonly iconComponents: readonly string[];
-}
+import { looseBoolean } from '../util/static-value';
 
 /** React Native's own controls that need a label even without `onPress`. `Slider` moved to the community package. */
 const CONTROLS: readonly string[] = ['Switch', 'Slider'];
 
 /** Routers whose `Link` is pressable, so it needs a name like any touchable. */
 const LINK_SOURCES: readonly string[] = ['expo-router', '@react-navigation/native'];
-
-/** A label prop that is present and not a known empty string. */
-function hasLabel(attributes: readonly JsxAttributeItem[]): boolean {
-  return LABEL_PROPS.some((name) => {
-    const prop = getProp(attributes, name);
-    if (prop === undefined) return false;
-    const value = attributeValue(prop);
-    return !(value.known && typeof value.value === 'string' && value.value.trim() === '');
-  });
-}
-
-function knownString(attributes: readonly JsxAttributeItem[], name: string): string | undefined {
-  const prop = getProp(attributes, name);
-  if (prop === undefined) return undefined;
-  const value = attributeValue(prop);
-  return value.known && typeof value.value === 'string' ? value.value : undefined;
-}
-
-/**
- * True when the children may give the element a name: text, a labelled child, or
- * anything this rule can't see into (a variable, a call, an unknown component).
- * Only images, icons and empty layout views are known to have no name.
- */
-function mayProvideName(children: readonly JsxChild[], options: NameOptions): boolean {
-  return children.some((child) => {
-    switch (child.type) {
-      case 'JSXText':
-        return child.value.trim() !== '';
-      case 'JSXExpressionContainer': {
-        if (child.expression.type === 'JSXEmptyExpression') return false;
-        const inner = unwrap(child.expression);
-        if (inner.type === 'Literal') return typeof inner.value === 'string' && inner.value.trim() !== '';
-        return true;
-      }
-      case 'JSXFragment':
-        return mayProvideName(child.children, options);
-      case 'JSXElement': {
-        const name = elementName(child.openingElement);
-        const { attributes } = child.openingElement;
-        if (hasLabel(attributes) || hasSpreadProps(attributes)) return true;
-        if (options.components.isTextComponent(name, options.textComponents)) {
-          return mayProvideName(child.children, options);
-        }
-        // Icon sets come from many packages, so they go by name. A renamed Image is found by its import.
-        if (isNamelessComponent(name, options.iconComponents) || isNamelessComponent(options.components.resolve(name) ?? '', [])) {
-          const alt = knownString(attributes, 'alt');
-          return alt !== undefined && alt.trim() !== '';
-        }
-        if (options.components.isContainer(name)) return mayProvideName(child.children, options);
-        return true;
-      }
-      default:
-        return true;
-    }
-  });
-}
 
 function isHidden(attributes: readonly JsxAttributeItem[]): boolean {
   return looseBoolean(getProp(attributes, 'accessible')) === false || isHiddenFromAssistiveTech(attributes);

@@ -17,6 +17,7 @@ export function Screen({ close, save, ids }) {
       </Pressable>
       <Text maxFontSizeMultiplier={1.2}>Small cap</Text>
       <TextInput />
+      <Text role="heading"></Text>
       <View accessible={true}>
         <Pressable accessibilityRole="button"><Text>Inner</Text></Pressable>
       </View>
